@@ -450,6 +450,8 @@ function setp(o,p,v){var ks=p.split('.');var a=o;for(var i=0;i<ks.length-1;i++)a
 function userCard(){return card('ผู้ใช้งาน · เจ้าหน้าที่พัสดุ','ชื่อผู้ใช้งานคือ "เจ้าหน้าที่พัสดุ" คนเดียวกัน เปลี่ยนที่นี่ที่เดียว ชื่อในรายงานขอซื้อ รายงานสรุปผล และใบสั่งซื้อเปลี่ยนตาม ระบบจำชื่อนี้ไว้สำหรับรายการต่อไป',
  '<div class="row">'+PF('buyPick','ค้นหาจากรายชื่อเจ้าหน้าที่พัสดุ','dl-buy','พิมพ์ชื่อเพื่อเลือก')+F('buyerName','ชื่อผู้ใช้งาน (เจ้าหน้าที่พัสดุ)')+F('buyerPos','ตำแหน่ง')+'</div>');}
 function saveCard(){return '<section class="card savebar"><div><b>บันทึกรายการนี้</b><p class="hint">เก็บลงฐานข้อมูลทุกเครื่องเห็นเหมือนกัน</p></div><button class="btn primary big" id="btnSave2" type="button">บันทึก</button></section>';}
+function curUser(){var u=userStore();return String((u&&u.name)||rec.buyerName||'').trim();}
+function isMine(d){var o=String((d&&d.owner)||'').trim();return !o||nk(o)===nk(curUser());}
 function userStore(){try{return JSON.parse(localStorage.getItem('proc_user')||'null');}catch(e){return null;}}
 function rememberUser(){try{localStorage.setItem('proc_user',JSON.stringify({name:rec.buyerName||'',pos:rec.buyerPos||''}));}catch(e){}updUser();}
 function applyUser(){var u=userStore();if(u&&String(u.name||'').trim()){rec.buyerName=u.name;if(u.pos)rec.buyerPos=u.pos;}}
@@ -644,8 +646,8 @@ function histRes(){
  el.innerHTML=names.map(function(j){
   var rs=g[j].sort(function(a,b){return String(b.d.orderDate||'').localeCompare(String(a.d.orderDate||''));});
   var last=ProcCore.compute(rs[0].d).values;
-  return '<div class="gh"><h3>'+esc(j)+'</h3><span class="tag">'+rs.length+' ครั้ง · ล่าสุด '+esc(last.orderDate)+' · '+esc(last.total)+' บาท</span></div><div class="scroll"><table class="hist"><thead><tr><th>วันที่สั่งซื้อ</th><th>เลขที่</th><th>ผู้ขาย (ผู้ชนะ)</th><th class="num">ยอดรวม</th><th>บันทึกเมื่อ</th><th></th></tr></thead><tbody>'+
-  rs.map(function(r){var c=ProcCore.compute(r.d).values;return '<tr><td>'+esc(c.orderDate)+'</td><td>'+esc(r.d.reqNo)+(r.id===recId?'<div class="tag">กำลังแก้ไข</div>':'')+'</td><td>'+esc(c['w.name'])+'</td><td class="num">'+esc(c.total)+'</td><td>'+esc(new Date(r.updatedAt).toLocaleString('th-TH'))+'</td><td><div class="inline"><button class="btn sm" data-open="'+r.id+'" type="button">เปิด</button><button class="btn sm" data-dup="'+r.id+'" type="button">ทำซ้ำ</button><button class="btn sm" data-word="'+r.id+'" type="button">Word</button><button class="btn sm danger" data-rm="'+r.id+'" type="button">'+(confirmKey==='rm'+r.id?'กดอีกครั้งเพื่อลบ':'ลบ')+'</button></div></td></tr>';}).join('')+'</tbody></table></div>';}).join('');
+  return '<div class="gh"><h3>'+esc(j)+'</h3><span class="tag">'+rs.length+' ครั้ง · ล่าสุด '+esc(last.orderDate)+' · '+esc(last.total)+' บาท</span></div><div class="scroll"><table class="hist"><thead><tr><th>วันที่สั่งซื้อ</th><th>เลขที่</th><th>ผู้ขาย (ผู้ชนะ)</th><th class="num">ยอดรวม</th><th>ผู้บันทึก</th><th>บันทึกเมื่อ</th><th></th></tr></thead><tbody>'+
+  rs.map(function(r){var c=ProcCore.compute(r.d).values;return '<tr><td>'+esc(c.orderDate)+'</td><td>'+esc(r.d.reqNo)+(r.id===recId?'<div class="tag">กำลังแก้ไข</div>':'')+'</td><td>'+esc(c['w.name'])+'</td><td class="num">'+esc(c.total)+'</td><td>'+esc(r.d.owner||'-')+(isMine(r.d)?'':'<div class="tag">ของผู้อื่น (ดู/ทำซ้ำได้)</div>')+'</td><td>'+esc(new Date(r.updatedAt).toLocaleString('th-TH'))+'</td><td><div class="inline"><button class="btn sm" data-open="'+r.id+'" type="button">'+(isMine(r.d)?'เปิด':'ดู')+'</button><button class="btn sm" data-dup="'+r.id+'" type="button">ทำซ้ำ</button><button class="btn sm" data-word="'+r.id+'" type="button">Word</button>'+(isMine(r.d)?'<button class="btn sm danger" data-rm="'+r.id+'" type="button">'+(confirmKey==='rm'+r.id?'กดอีกครั้งเพื่อลบ':'ลบ')+'</button>':'')+'</div></td></tr>';}).join('')+'</tbody></table></div>';}).join('');
 }
 
 /* ---------- master data ---------- */
@@ -800,10 +802,10 @@ document.addEventListener('click',async function(e){
  if(d.usebase){var r=records.find(function(x){return x.id===d.usebase;});if(r){var dd=ProcCore.normalize(r.d);var iso=String(dd.orderDate||'').split('-');var l=dd.po[0]||{};
    rec.lastBuyMonth=iso.length===3?MON[+iso[1]-1]+' '+(+iso[0]+543):'';rec.lastBuyQty=(l.qty||'')+' '+(l.unit||'');rec.lastBuyPrice=ProcCore.fmt(ProcCore.num(l.price)).replace(/\.00$/,'');dirty=true;render();status('ใช้ราคาจากครั้งก่อนแล้ว','ok');}return;}
  if(d.hg!==undefined){hg=d.hg;render();return;}
- if(d.open){var r1=records.find(function(x){return x.id===d.open;});if(r1){rec=ProcCore.normalize(r1.d);recId=r1.id;dirty=false;tab='gen';render();status('เปิดรายการจากประวัติแล้ว','ok');}return;}
- if(d.dup){var r2=records.find(function(x){return x.id===d.dup;});if(r2){rec=ProcCore.normalize(r2.d);var nn=nextReqNo(),tt=todayISO();if(nn)rec.reqNo=nn;['reqDate','approveDate','quoteDate','quoteDue','orderDate','inspectDate','vQuoteDate','summaryDate'].forEach(function(k){rec[k]=tt;});rec.deliveryDueManual='';recId=null;dirty=true;tab='gen';render();status('ทำซ้ำแล้ว แก้ไขแล้วกดบันทึกเป็นรายการใหม่','ok');}return;}
+ if(d.open){var r1=records.find(function(x){return x.id===d.open;});if(r1){rec=ProcCore.normalize(r1.d);recId=r1.id;dirty=false;tab='gen';render();status(isMine(r1.d)?'เปิดรายการจากประวัติแล้ว':'เปิดดูรายการของ '+r1.d.owner+' (แก้ไขแล้วบันทึกจะเป็นสำเนาใหม่ของคุณ ไม่ทับของเดิม)','ok');}return;}
+ if(d.dup){var r2=records.find(function(x){return x.id===d.dup;});if(r2){rec=ProcCore.normalize(r2.d);var nn=nextReqNo(),tt=todayISO();if(nn)rec.reqNo=nn;['reqDate','approveDate','quoteDate','quoteDue','orderDate','inspectDate','vQuoteDate','summaryDate'].forEach(function(k){rec[k]=tt;});rec.deliveryDueManual='';rec.owner=curUser();recId=null;dirty=true;tab='gen';render();status('ทำซ้ำแล้ว แก้ไขแล้วกดบันทึกเป็นรายการใหม่','ok');}return;}
  if(d.word){var r3=records.find(function(x){return x.id===d.word;});if(r3)exportWord(r3.d);return;}
- if(d.rm){if(confirmKey!=='rm'+d.rm){confirmKey='rm'+d.rm;histRes();return;}confirmKey=null;await Store.removeRec(d.rm);if(recId===d.rm)recId=null;return;}
+ if(d.rm){var rr=records.find(function(x){return x.id===d.rm;});if(rr&&!isMine(rr.d)){status('ลบไม่ได้ รายการนี้เป็นของ '+rr.d.owner,'err');return;}if(confirmKey!=='rm'+d.rm){confirmKey='rm'+d.rm;histRes();return;}confirmKey=null;await Store.removeRec(d.rm);if(recId===d.rm)recId=null;return;}
  if(d.ms){msub=d.ms;medit=null;mopen=null;mq='';render();return;}
  if(d.mhist){mopen=mopen===d.mhist?null:d.mhist;masterTable();return;}
  if(d.medit){medit=d.medit;render();return;}
@@ -814,7 +816,7 @@ document.addEventListener('click',async function(e){
    medit=null;render();status('บันทึกข้อมูลหลักแล้ว','ok');return;}
  if(b.id==='mCancel'){medit=null;render();return;}
  if(b.id==='btnWord'){visit('ส่งออก Word');exportWord(rec);return;}
- if(b.id==='btnSave'){visit('บันทึก');rec.kind=mode;recId=recId||uid();await Store.saveRec(recId,clone(rec),Date.now());var n=await harvest(rec);dirty=false;status('บันทึกแล้ว '+new Date().toLocaleTimeString('th-TH')+(n?' และเพิ่มข้อมูลหลักใหม่ '+n+' รายการ':''),'ok');tab='hist';hg=jobOf(rec);hq='';render();return;}
+ if(b.id==='btnSave'){visit('บันทึก');rec.kind=mode;var cur0=recId&&records.find(function(x){return x.id===recId;}),forked=false;if(cur0&&!isMine(cur0.d)){recId=null;rec.owner=curUser();forked=true;}if(!rec.owner)rec.owner=curUser();recId=recId||uid();await Store.saveRec(recId,clone(rec),Date.now());var n=await harvest(rec);dirty=false;status((forked?'บันทึกเป็นสำเนาใหม่ของคุณแล้ว (ไม่ทับรายการของผู้อื่น) ':'บันทึกแล้ว ')+new Date().toLocaleTimeString('th-TH')+(n?' และเพิ่มข้อมูลหลักใหม่ '+n+' รายการ':''),'ok');tab='hist';hg=jobOf(rec);hq='';render();return;}
  if(b.id==='btnNew'){freshRec();recId=null;dirty=false;tab='gen';render();status('เริ่มรายการใหม่ เลขที่ '+rec.reqNo+' (นับต่อจากครั้งก่อน แก้ไขได้) · วันที่ทั้งหมดเป็นวันนี้');return;}
  if(b.id==='bkExport'){var data=JSON.stringify({records:allRecords.map(function(r){return {id:r.id,updatedAt:r.updatedAt,d:r.d};}),master:masterAll},null,1);var res=await Store.download(new Blob([data],{type:'application/json'}),'สำรองประวัติจัดซื้อ.json');if(res!=='declined')status('สำรองข้อมูลแล้ว','ok');return;}
  if(b.id==='themeBtn'){var rt=document.documentElement;var dark=rt.getAttribute('data-theme')==='dark'||(!rt.getAttribute('data-theme')&&matchMedia('(prefers-color-scheme:dark)').matches);rt.setAttribute('data-theme',dark?'light':'dark');}
